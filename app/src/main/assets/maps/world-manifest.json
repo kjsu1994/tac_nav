@@ -1,0 +1,23 @@
+{
+  "version": 1,
+  "kind": "protomaps-v4",
+  "name": "전세계 기본 2D (z0~z6)",
+  "bounds": [
+    -180.0,
+    -85.0511287,
+    180.0,
+    85.0511287
+  ],
+  "minZoom": 0,
+  "maxZoom": 6,
+  "resolutionMeters": 0,
+  "captured": "2026-12-21T04:00:00Z",
+  "produced": "2026-12-22",
+  "source": "© OpenStreetMap contributors · Natural Earth · Protomaps",
+  "license": "ODbL produced work · https://www.openstreetmap.org/copyright",
+  "tiles": {
+    "path": "world-2d-20261221-z6.pmtiles",
+    "bytes": 45197705,
+    "sha256": "1b7e382d9ea8180285b717f49160f6ef9042437ffd1b612eebfea1ac5d4975d0"
+  }
+}

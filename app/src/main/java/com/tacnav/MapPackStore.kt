@@ -23,7 +23,7 @@ data class MapManifest(val name: String, val bounds: List<Double>, val minZoom: 
             val b = j.getJSONArray("bounds")
             require(b.length() == 4)
             val bounds = (0..3).map { b.getDouble(it) }
-            require(bounds.all { it.isFinite() } && bounds[0] >= -180 && bounds[2] <= 180 && bounds[0] < bounds[2] && bounds[1] >= -80 && bounds[3] <= 84 && bounds[1] < bounds[3]) { "지도 범위가 올바르지 않습니다." }
+            require(bounds.all { it.isFinite() } && bounds[0] >= -180 && bounds[2] <= 180 && bounds[0] < bounds[2] && bounds[1] >= -85.051129 && bounds[3] <= 85.051129 && bounds[1] < bounds[3]) { "지도 범위가 올바르지 않습니다." }
             val min = j.getInt("minZoom"); val max = j.getInt("maxZoom")
             require(min in 0..22 && max in min..22)
             val resolution = j.getDouble("resolutionMeters")
@@ -44,21 +44,54 @@ data class MapManifest(val name: String, val bounds: List<Double>, val minZoom: 
 const val MAX_PACK_BYTES = 16L * 1024 * 1024 * 1024
 
 const val BUILT_IN_MAP_ID = "builtin-korea-2d"
+const val BUILT_IN_MANIFEST_PATH = "maps/manifest.json"
+const val BUILT_IN_WORLD_MANIFEST_PATH = "maps/world-manifest.json"
 
-data class InstalledMap(val id: String, val manifest: MapManifest, val directory: File) {
+data class InstalledMap(
+    val id: String,
+    val manifest: MapManifest,
+    val directory: File,
+    val worldBase: MapManifest? = null,
+    val defaultBounds: List<Double>? = null,
+) {
     val builtIn: Boolean get() = id == BUILT_IN_MAP_ID
+    val totalBytes: Long get() = manifest.tileBytes + (worldBase?.tileBytes ?: 0L)
     private val tileUrl: String get() = if(builtIn) "pmtiles://asset://maps/${manifest.tileFile}" else "pmtiles://file://${File(directory,manifest.tileFile).absolutePath}"
-    fun style(): String = if(manifest.kind == "protomaps-v4") vectorStyle(tileUrl,manifest) else JSONObject().put("version",8).put("sources",JSONObject().put("imagery",JSONObject()
-        .put("type","raster").put("url",tileUrl)
-        .put("tileSize",256).put("minzoom",manifest.minZoom).put("maxzoom",manifest.maxZoom).put("bounds",JSONArray(manifest.bounds))))
-        .put("layers",JSONArray().put(JSONObject().put("id","background").put("type","background").put("paint",JSONObject().put("background-color","#18211e")))
-            .put(JSONObject().put("id","imagery").put("type","raster").put("source","imagery"))).toString()
+    private val worldUrl: String? get() = worldBase?.let { "pmtiles://asset://maps/${it.tileFile}" }
+    fun style(): String {
+        val base = worldBase
+        val baseUrl = worldUrl
+        return if (manifest.kind == "protomaps-v4") {
+            if (base != null && baseUrl != null) compositeVectorStyle(baseUrl, base, tileUrl, manifest)
+            else vectorStyle(tileUrl, manifest)
+        } else {
+            if (base != null && baseUrl != null) rasterOverWorldStyle(baseUrl, base, tileUrl, manifest)
+            else JSONObject().put("version",8).put("sources",JSONObject().put("imagery",JSONObject()
+                .put("type","raster").put("url",tileUrl)
+                .put("tileSize",256).put("minzoom",manifest.minZoom).put("maxzoom",manifest.maxZoom).put("bounds",JSONArray(manifest.bounds))))
+                .put("layers",JSONArray().put(JSONObject().put("id","background").put("type","background").put("paint",JSONObject().put("background-color","#18211e")))
+                    .put(JSONObject().put("id","imagery").put("type","raster").put("source","imagery"))).toString()
+        }
+    }
 }
 class MapPackStore(private val context: Context) {
     private val root = File(context.filesDir,"maps").apply { mkdirs() }
-    fun list(): List<InstalledMap> = listOf(InstalledMap(BUILT_IN_MAP_ID,context.assets.open("maps/manifest.json").bufferedReader().use { MapManifest.parse(it.readText()) },root)) + root.listFiles().orEmpty().filter { it.isDirectory && !it.name.startsWith('.') }.mapNotNull { dir ->
-        runCatching { InstalledMap(dir.name,MapManifest.parse(File(dir,"manifest.json").readText()),dir) }.getOrNull()
-    }.sortedBy { it.manifest.name }
+    private fun loadAssetManifest(path: String): MapManifest = context.assets.open(path).bufferedReader().use { MapManifest.parse(it.readText()) }
+    fun worldManifest(): MapManifest = loadAssetManifest(BUILT_IN_WORLD_MANIFEST_PATH)
+    fun list(): List<InstalledMap> {
+        val world = worldManifest()
+        val detail = loadAssetManifest(BUILT_IN_MANIFEST_PATH)
+        val builtInMap = InstalledMap(
+            id = BUILT_IN_MAP_ID,
+            manifest = detail.copy(name = "전세계 기본 2D (한반도 상세)"),
+            directory = root,
+            worldBase = world,
+            defaultBounds = detail.bounds,
+        )
+        return listOf(builtInMap) + root.listFiles().orEmpty().filter { it.isDirectory && !it.name.startsWith('.') }.mapNotNull { dir ->
+            runCatching { InstalledMap(dir.name,MapManifest.parse(File(dir,"manifest.json").readText()),dir,worldBase=world) }.getOrNull()
+        }.sortedBy { it.manifest.name }
+    }
     fun import(input: InputStream): InstalledMap {
         val id = UUID.randomUUID().toString()
         val temp = File(root,".import-$id").apply { check(mkdir()) }

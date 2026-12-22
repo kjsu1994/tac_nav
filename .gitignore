@@ -10,6 +10,7 @@
 /.kotlin/
 /.map-cache/
 /samples/Korean_Peninsula_*.tacmap
+/samples/World_*.tacmap
 /releases/
 
 /app/src/main/assets/maps/*.pmtiles

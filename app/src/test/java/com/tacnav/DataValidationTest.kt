@@ -33,6 +33,54 @@ class DataValidationTest {
         }
         assertThrows(Exception::class.java) { MapManifest.parse(manifest().put("resolutionMeters",0).toString()) }
     }
+    @Test fun worldWebMercatorBoundsAcceptedAndBeyondRejected() {
+        val world = manifest()
+            .put("kind", "protomaps-v4")
+            .put("resolutionMeters", 0)
+            .put("minZoom", 0)
+            .put("maxZoom", 6)
+            .put("bounds", JSONArray(listOf(-180.0, -85.0511287, 180.0, 85.0511287)))
+        val parsed = MapManifest.parse(world.toString())
+        assertEquals(6, parsed.maxZoom)
+        assertTrue(parsed.contains(GeoPoint(51.5074, -0.1278)))
+        assertTrue(parsed.contains(GeoPoint(-33.8688, 151.2093)))
+        for (bad in listOf(-86.0, 86.0)) {
+            val invalid = world.put("bounds", JSONArray(listOf(-180.0, if (bad < 0) bad else -80.0, 180.0, if (bad > 0) bad else 80.0)))
+            assertThrows(Exception::class.java) { MapManifest.parse(invalid.toString()) }
+        }
+    }
+    @Test fun compositeAndRasterOverWorldStylesKeepLocalOfflineSources() {
+        val world = MapManifest("전세계 기본 2D", listOf(-180.0, -85.0511287, 180.0, 85.0511287), 0, 6, 0.0, "2026-12-21", "2026-12-22", "OSM", "ODbL", "world.pmtiles", 127, "0".repeat(64), "protomaps-v4")
+        val korea = MapManifest("한반도 상세 2D", listOf(124.0, 32.0, 132.0, 43.2), 0, 13, 0.0, "2026-11-09", "2026-11-10", "OSM", "ODbL", "korea.pmtiles", 127, "0".repeat(64), "protomaps-v4")
+        val composite = org.json.JSONObject(compositeVectorStyle("pmtiles://asset://maps/world.pmtiles", world, "pmtiles://asset://maps/korea.pmtiles", korea))
+        assertEquals("asset://fonts/{fontstack}/{range}.pbf", composite.getString("glyphs"))
+        val sources = composite.getJSONObject("sources")
+        assertTrue(sources.has("world"))
+        assertTrue(sources.has("imagery"))
+        assertEquals(6, sources.getJSONObject("world").getInt("maxzoom"))
+        val layers = composite.getJSONArray("layers")
+        var checkedDetail = 0
+        for (i in 0 until layers.length()) {
+            val layer = layers.getJSONObject(i)
+            if (layer.optString("source") == "imagery") {
+                assertTrue("Detail layer ${layer.getString("id")} must start at >= 7", layer.optInt("minzoom", 0) >= 7)
+                checkedDetail++
+            }
+            if (layer.getString("id") == "world-places-detail-low") {
+                assertEquals(7, layer.getInt("maxzoom"))
+            }
+        }
+        assertTrue(checkedDetail >= 8)
+        assertFalse(composite.toString().contains("https://"))
+        assertFalse(composite.toString().contains("http://"))
+        val fallbackWorld = MapManifest("세계 팩", listOf(-180.0, -85.0, 180.0, 85.0), 0, 6, 0.0, "2026", "2026", "OSM", "ODbL", "w.pmtiles", 127, "0".repeat(64), "protomaps-v4")
+        val replaced = org.json.JSONObject(compositeVectorStyle("pmtiles://asset://maps/world.pmtiles", world, "pmtiles://file:///local/w.pmtiles", fallbackWorld))
+        assertFalse(replaced.getJSONObject("sources").has("world"))
+        val raster = MapManifest("위성", listOf(126.0, 37.0, 127.0, 38.0), 5, 14, 10.0, "2026", "2026", "Sentinel-2", "CC BY", "sat.pmtiles", 127, "0".repeat(64), "raster")
+        val rasterStyle = org.json.JSONObject(rasterOverWorldStyle("pmtiles://asset://maps/world.pmtiles", world, "pmtiles://file:///local/sat.pmtiles", raster))
+        assertTrue(rasterStyle.getJSONObject("sources").has("world"))
+        assertEquals("raster", rasterStyle.getJSONObject("sources").getJSONObject("imagery").getString("type"))
+    }
     @Test fun geoJsonUsesLongitudeLatitudeOrder() {
         val text=GeoJsonExchange.export(listOf(Waypoint(name="서울",latitude=37.5,longitude=126.5)),emptyList(),emptyList())
         val parsed=GeoJsonExchange.parse(text)

@@ -26,7 +26,7 @@ object MgrsGrid {
                 if(a.latitude in -80.0..84.0 && b.latitude in -80.0..84.0) output.add(listOf(GeoPoint(a.latitude,a.longitude),GeoPoint(b.latitude,b.longitude)))
             }
         }
-        val labels=GridZones.getZones(bounds).mapNotNull { zone ->
+        val labels=if(east-west>90.0) emptyList() else GridZones.getZones(bounds).mapNotNull { zone ->
             val overlap=zone.bounds.overlap(bounds) ?: return@mapNotNull null
             val p=overlap.centroid.toDegrees()
             GridLabel(GeoPoint(p.latitude,p.longitude),zone.name)

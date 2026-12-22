@@ -51,14 +51,16 @@ dependencies {
     androidTestImplementation("androidx.test:runner:1.6.2")
 }
 
-// The large public map is a reproducible build input, distributed through Releases.
+// The large public maps are reproducible build inputs, prepared via tools/setup_builtin_map.py and tools/build_world_map.py.
 tasks.named("preBuild") {
     doFirst {
-        val manifest = groovy.json.JsonSlurper().parse(file("src/main/assets/maps/manifest.json")) as Map<*, *>
-        val tiles = manifest["tiles"] as Map<*, *>
-        val mapFile = file("src/main/assets/maps/${tiles["path"]}")
-        check(mapFile.isFile && mapFile.length() == (tiles["bytes"] as Number).toLong()) {
-            "Prepare the bundled map first: python tools/setup_builtin_map.py"
+        for (manifestName in listOf("world-manifest.json", "manifest.json")) {
+            val manifest = groovy.json.JsonSlurper().parse(file("src/main/assets/maps/$manifestName")) as Map<*, *>
+            val tiles = manifest["tiles"] as Map<*, *>
+            val mapFile = file("src/main/assets/maps/${tiles["path"]}")
+            check(mapFile.isFile && mapFile.length() == (tiles["bytes"] as Number).toLong()) {
+                "Prepare bundled maps first: python tools/setup_builtin_map.py --map all ($manifestName)"
+            }
         }
     }
 }

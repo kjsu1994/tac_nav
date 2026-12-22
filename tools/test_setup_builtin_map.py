@@ -47,5 +47,16 @@ class BuiltInMapTests(unittest.TestCase):
             data=json.loads(manifest.read_text());data['tiles']['path']='../outside.pmtiles';manifest.write_text(json.dumps(data))
             with self.assertRaises(ValueError):install(pack,manifest)
 
+    def test_world_lonlat_to_tile_checkpoints(self):
+        from build_world_map import CHECKPOINTS, lonlat_to_tile
+        for name, (lat, lon) in CHECKPOINTS.items():
+            x, y = lonlat_to_tile(lon, lat, 6)
+            self.assertTrue(0 <= x < 64 and 0 <= y < 64, name)
+        # London lies near the prime meridian (x=31/32), Sydney in southern hemisphere (y>=32).
+        lx, ly = lonlat_to_tile(-0.1278, 51.5074, 6)
+        sx, sy = lonlat_to_tile(151.2093, -33.8688, 6)
+        self.assertIn(lx, (31, 32))
+        self.assertTrue(sy >= 32 and ly < 32)
+
 
 if __name__=='__main__':unittest.main()

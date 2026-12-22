@@ -470,14 +470,14 @@ private fun distance(meters: Double)=if(meters>=1000) String.format(Locale.US,"%
         item { SettingToggle("MGRS 격자",settings.showGrid) { value->update { it.copy(showGrid=value) } } }
         item { SettingToggle("지도 사용 중 화면 켜짐 유지",settings.keepScreenOn) { value->update { it.copy(keepScreenOn=value) } } }
         item { SettingChoice("이동기록 저장 간격",listOf("1초","5초","10초","30초"),listOf(1,5,10,30).indexOf(settings.trackIntervalSeconds)) { index->update { it.copy(trackIntervalSeconds=listOf(1,5,10,30)[index]) } };Text("진행 중인 기록에도 적용됩니다. GPS 수신 공백은 별도 구간으로 저장합니다.",style=MaterialTheme.typography.bodySmall) }
-        item { HorizontalDivider();Spacer(Modifier.height(12.dp));Text("오프라인 지도팩",fontSize=20.sp,fontWeight=FontWeight.Bold);Text("한반도 기본 2D 지도는 설치 즉시 사용할 수 있습니다. 위성지도는 선택 반입합니다.",style=MaterialTheme.typography.bodySmall);Spacer(Modifier.height(8.dp));Button(onClick=onImport,enabled=!busy) { Text(".tacmap 반입") } }
+        item { HorizontalDivider();Spacer(Modifier.height(12.dp));Text("오프라인 지도팩",fontSize=20.sp,fontWeight=FontWeight.Bold);Text("전세계 기본 2D(한반도 상세 포함)는 설치 즉시 사용할 수 있습니다. 위성·추가 권역 지도는 선택 반입합니다.",style=MaterialTheme.typography.bodySmall);Spacer(Modifier.height(8.dp));Button(onClick=onImport,enabled=!busy) { Text(".tacmap 반입") } }
         if(maps.isEmpty()) item { EmptyCard("지도팩이 없습니다.","PC에서 제작한 .tacmap 파일을 USB 등으로 복사한 후 반입하세요. 위성영상은 앱에 기본 포함되지 않습니다.") }
         items(maps,key={it.id}) { map->
             val m=map.manifest
             OutlinedCard(Modifier.fillMaxWidth()) { Column(Modifier.padding(16.dp),verticalArrangement=Arrangement.spacedBy(6.dp)) {
                 Text(m.name,fontWeight=FontWeight.Bold)
                 if(map.id==settings.activeMap) Text("현재 사용 중",color=MaterialTheme.colorScheme.primary,style=MaterialTheme.typography.labelMedium)
-                Text("자료 ${m.captured} · ${m.detail}\n${String.format(Locale.US,"%.1f MB",m.tileBytes/1048576.0)}",style=MaterialTheme.typography.bodySmall)
+                Text("자료 ${m.captured} · ${m.detail}\n${String.format(Locale.US,"%.1f MB",map.totalBytes/1048576.0)}" + (map.worldBase?.let { " (전세계 베이스 포함)" } ?: ""),style=MaterialTheme.typography.bodySmall)
                 TextButton(onClick={licenseMap=map}) { Text("지도 출처·라이선스") }
                 Row { TextButton(onClick={onSelect(map)},enabled=!busy) { Text("사용") };if(map.builtIn) Text("앱 기본 제공",Modifier.padding(12.dp),style=MaterialTheme.typography.labelMedium) else TextButton(onClick={onDelete(map)},enabled=!busy) { Text("삭제") } }
             } }
@@ -492,7 +492,14 @@ private fun distance(meters: Double)=if(meters>=1000) String.format(Locale.US,"%
             Text(m.name,fontWeight=FontWeight.Bold)
             Text(m.source)
             Text(m.license)
-            Text("자료 ${m.captured}\n제작 ${m.produced}\n${m.detail} · 확대 ${m.minZoom}~${m.maxZoom}",style=MaterialTheme.typography.bodySmall)
+            Text("자료 ${m.captured}\n제작 ${m.produced}\n${m.detail} · 확대 ${m.minZoom}~${m.maxZoom} · ${String.format(Locale.US,"%.1f MB",m.tileBytes/1048576.0)}",style=MaterialTheme.typography.bodySmall)
+            map.worldBase?.let { w ->
+                HorizontalDivider()
+                Text("배경 전세계 지도: ${w.name}",fontWeight=FontWeight.Bold)
+                Text(w.source)
+                Text(w.license)
+                Text("자료 ${w.captured}\n제작 ${w.produced}\n${w.detail} · 확대 ${w.minZoom}~${w.maxZoom} · ${String.format(Locale.US,"%.1f MB",w.tileBytes/1048576.0)}",style=MaterialTheme.typography.bodySmall)
+            }
         }
     },confirmButton={TextButton(onClick=onClose) { Text("닫기") }})
 }

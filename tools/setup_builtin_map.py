@@ -1,4 +1,4 @@
-"""Prepare the pinned map embedded in the APK. End users only install the APK."""
+"""Prepare the pinned map(s) embedded in the APK. End users only install the APK."""
 import argparse
 import hashlib
 import json
@@ -12,7 +12,10 @@ from pack_map import describe, MAX_BYTES
 
 ROOT = Path(__file__).resolve().parents[1]
 MANIFEST = ROOT / 'app/src/main/assets/maps/manifest.json'
-URL = 'https://github.com/kjsu1994/tac_nav/releases/download/v0.1.0-dev/Korean_Peninsula_OSM_2026_2D.tacmap'
+WORLD_MANIFEST = ROOT / 'app/src/main/assets/maps/world-manifest.json'
+DEFAULT_URLS = {
+    'korea': 'https://github.com/kjsu1994/tac_nav/releases/download/v0.1.0-dev/Korean_Peninsula_OSM_2026_2D.tacmap',
+}
 
 
 def expected_map(manifest_path):
@@ -71,30 +74,47 @@ def install(pack, manifest_path=MANIFEST):
         temporary.unlink(missing_ok=True)
 
 
+def download_and_install(url, manifest_path):
+    manifest, target = expected_map(manifest_path)
+    if matches(target, manifest['tiles']):
+        return target
+    cache = ROOT / '.map-cache'; cache.mkdir(exist_ok=True)
+    with tempfile.TemporaryDirectory(prefix='builtin-', dir=cache) as directory:
+        download = Path(directory) / 'map.tacmap'
+        with urllib.request.urlopen(url, timeout=120) as stream, download.open('wb') as output:
+            total = 0
+            while block := stream.read(1024 * 1024):
+                total += len(block)
+                if total > manifest['tiles']['bytes'] + 131072:
+                    raise ValueError('Download exceeds pinned size')
+                output.write(block)
+        return install(download, manifest_path)
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('pack', nargs='?', type=Path, help='Existing local .tacmap; otherwise download the pinned release')
+    parser.add_argument('--map', choices=('korea', 'world', 'all'), default='korea', help='Which bundled map to prepare')
     args = parser.parse_args()
     try:
-        manifest, target = expected_map(MANIFEST)
-        if matches(target, manifest['tiles']):
-            print('Bundled map already verified:', target)
-            return
-        if args.pack:
-            result = install(args.pack)
-        else:
-            cache = ROOT / '.map-cache'; cache.mkdir(exist_ok=True)
-            with tempfile.TemporaryDirectory(prefix='builtin-', dir=cache) as directory:
-                download = Path(directory) / 'map.tacmap'
-                with urllib.request.urlopen(URL, timeout=120) as stream, download.open('wb') as output:
-                    total = 0
-                    while block := stream.read(1024 * 1024):
-                        total += len(block)
-                        if total > manifest['tiles']['bytes'] + 131072:
-                            raise ValueError('Download exceeds pinned size')
-                        output.write(block)
-                result = install(download)
-        print('Bundled map verified:', result)
+        if args.pack and args.map == 'all':
+            raise ValueError('Provide --map korea or --map world when passing a local .tacmap path')
+        targets = [('world', WORLD_MANIFEST), ('korea', MANIFEST)] if args.map == 'all' else [
+            ('world', WORLD_MANIFEST) if args.map == 'world' else ('korea', MANIFEST)
+        ]
+        for key, manifest_path in targets:
+            manifest, target = expected_map(manifest_path)
+            if matches(target, manifest['tiles']):
+                print(f'Bundled {key} map already verified:', target)
+                continue
+            if args.pack:
+                result = install(args.pack, manifest_path)
+            else:
+                url = manifest.get('releaseUrl') or DEFAULT_URLS.get(key)
+                if not url:
+                    raise ValueError(f'No download URL for {key} map; build with tools/build_world_map.py or pass a local .tacmap')
+                result = download_and_install(url, manifest_path)
+            print(f'Bundled {key} map verified:', result)
     except (OSError, ValueError, KeyError, zipfile.BadZipFile) as error:
         parser.exit(1, f'Error: {error}\n')
 

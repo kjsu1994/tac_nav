@@ -28,7 +28,9 @@ The Seoul regression fixture separately uses Copernicus Sentinel-2 / Element 84 
 
 ## Lightweight 2D basemap and fonts
 
-Protomaps v4.15.2 basemap, OSM replication timestamp 2026-11-09T04:00:00Z.
+Protomaps v4.15.2 basemap:
+- Korean peninsula detail (`z0~z13`): OSM replication timestamp 2026-11-09T04:00:00Z (`app/src/main/assets/maps/manifest.json`).
+- Global low-zoom base (`z0~z6`): OSM replication timestamp 2026-12-21T04:00:00Z (`app/src/main/assets/maps/world-manifest.json`).
 © OpenStreetMap contributors; Natural Earth. The map is an ODbL produced work. Attribution is available through the map information button and Settings → map source/licenses.
 https://www.openstreetmap.org/copyright
 https://docs.protomaps.com/basemaps/downloads

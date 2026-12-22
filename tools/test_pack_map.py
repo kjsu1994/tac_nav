@@ -75,6 +75,22 @@ class PackMapTests(unittest.TestCase):
             with self.assertRaises(ValueError):
                 describe(path)
 
+    def test_accepts_world_web_mercator_bounds_and_rejects_beyond(self):
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "world.pmtiles"
+            fixture(path)
+            data = bytearray(path.read_bytes())
+            data[99] = 1
+            data[100] = 0
+            data[101] = 6
+            struct.pack_into("<4i", data, 102, -1800000000, -850511287, 1800000000, 850511287)
+            path.write_bytes(data)
+            self.assertEqual(describe(path, "protomaps-v4"), (129, 0, 6, [-180.0, -85.0511287, 180.0, 85.0511287]))
+            struct.pack_into("<4i", data, 102, -1800000000, -860000000, 1800000000, 860000000)
+            path.write_bytes(data)
+            with self.assertRaises(ValueError):
+                describe(path, "protomaps-v4")
+
 
 if __name__ == "__main__":
     unittest.main()

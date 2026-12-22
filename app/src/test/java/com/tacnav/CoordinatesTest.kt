@@ -71,4 +71,9 @@ class CoordinatesTest {
         assertTrue(grid.lines.flatten().any { it.longitude<126 });assertTrue(grid.lines.flatten().any { it.longitude>=126 })
     }
     @Test fun invalidGridViewportIsEmpty() { assertTrue(MgrsGrid.build(170.0,0.0,-170.0,10.0).lines.isEmpty()) }
+    @Test fun worldZoomGridHidesOverlappingLabels() {
+        val grid = MgrsGrid.build(-120.0, -40.0, 120.0, 60.0)
+        assertTrue(grid.lines.size <= 1000)
+        assertTrue(grid.labels.isEmpty())
+    }
 }

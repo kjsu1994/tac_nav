@@ -27,7 +27,7 @@ def describe(path, kind="raster"):
             raise ValueError("PMTiles section lies outside file")
     min_zoom, max_zoom = header[100], header[101]
     bounds = [value / 1e7 for value in struct.unpack_from("<4i", header, 102)]
-    if not (0 <= min_zoom <= max_zoom <= 22 and -180 <= bounds[0] < bounds[2] <= 180 and -80 <= bounds[1] < bounds[3] <= 84):
+    if not (0 <= min_zoom <= max_zoom <= 22 and -180 <= bounds[0] < bounds[2] <= 180 and -85.051129 <= bounds[1] < bounds[3] <= 85.051129):
         raise ValueError("Invalid or unsupported PMTiles bounds/zoom")
     return size, min_zoom, max_zoom, bounds
 

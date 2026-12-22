@@ -133,8 +133,14 @@ class OfflineIntegrationTest {
         val map=store.list().first { it.builtIn }
         assertEquals(BUILT_IN_MAP_ID,AppSettings().activeMap)
         assertTrue(map.manifest.contains(GeoPoint(37.5665,126.978)))
+        assertNotNull(map.worldBase)
+        assertTrue(map.worldBase!!.contains(GeoPoint(51.5074,-0.1278)))
+        assertTrue(map.worldBase!!.contains(GeoPoint(-33.8688,151.2093)))
         context.assets.openFd("maps/${map.manifest.tileFile}").use { assertEquals(map.manifest.tileBytes,it.length) }
-        assertTrue(org.json.JSONObject(map.style()).getJSONObject("sources").getJSONObject("imagery").getString("url").startsWith("pmtiles://asset://"))
+        context.assets.openFd("maps/${map.worldBase!!.tileFile}").use { assertEquals(map.worldBase!!.tileBytes,it.length) }
+        val sources=org.json.JSONObject(map.style()).getJSONObject("sources")
+        assertTrue(sources.getJSONObject("imagery").getString("url").startsWith("pmtiles://asset://"))
+        assertTrue(sources.getJSONObject("world").getString("url").startsWith("pmtiles://asset://"))
         assertThrows(IllegalArgumentException::class.java) { store.delete(map) }
         assertTrue(store.list().any { it.id==BUILT_IN_MAP_ID })
     }

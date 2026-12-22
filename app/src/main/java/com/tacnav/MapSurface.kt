@@ -121,8 +121,13 @@ private fun featureLine(points: List<GeoPoint>)=Feature.fromGeometry(LineString.
                     iconRotationAlignment(Property.ICON_ROTATION_ALIGNMENT_MAP), iconOpacity(0f),
                 ))
                 loaded.addLayer(CircleLayer("target-dot","target").withProperties(circleColor("#ffce73"),circleRadius(5f),circleStrokeColor("#ffffff"),circleStrokeWidth(1f)))
-                installed?.manifest?.bounds?.let { bounds ->
-                    map?.moveCamera(CameraUpdateFactory.newLatLngBounds(LatLngBounds.from(bounds[3],bounds[2],bounds[1],bounds[0]),24))
+                val focusBounds = installed?.defaultBounds ?: installed?.manifest?.bounds
+                focusBounds?.let { bounds ->
+                    val south = bounds[1].coerceAtLeast(-80.0)
+                    val north = bounds[3].coerceAtMost(84.0)
+                    if (south < north) {
+                        map?.moveCamera(CameraUpdateFactory.newLatLngBounds(LatLngBounds.from(north, bounds[2], south, bounds[0]), 24))
+                    }
                 }
                 val b=map?.projection?.visibleRegion?.latLngBounds
                 if(b!=null) viewport=listOf(b.longitudeWest,b.latitudeSouth.coerceAtLeast(-80.0),b.longitudeEast,b.latitudeNorth.coerceAtMost(84.0))

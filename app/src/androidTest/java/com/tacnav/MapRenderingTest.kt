@@ -28,7 +28,7 @@ class MapRenderingTest {
         if(view is ViewGroup) for(i in 0 until view.childCount) find(view.getChildAt(i))?.let { return it }
         return null
     }
-    private fun render(asset: String, vector: Boolean): Unit = runBlocking {
+    private fun render(asset: String, vector: Boolean, targetLat: Double = 37.5665, targetLon: Double = 126.9780, targetZoom: Double = 12.0, worldCheck: Boolean = false): Unit = runBlocking {
         val instrumentation=InstrumentationRegistry.getInstrumentation()
         val context=instrumentation.targetContext
         val app=context.applicationContext as TacApplication
@@ -57,13 +57,15 @@ class MapRenderingTest {
                         view.addOnGlyphsLoadedListener { _,start,end -> glyphEvents.add("LOADED $start-$end");android.util.Log.i("TacGlyph","LOADED $start-$end") }
                         view.addOnGlyphsRequestedListener { _,start,end -> glyphEvents.add("REQUEST $start-$end");android.util.Log.i("TacGlyph","REQUEST $start-$end") }
                         view.getMapAsync { map ->
-                            map.moveCamera(CameraUpdateFactory.newLatLngZoom(LatLng(37.5665,126.9780),12.0))
+                            map.moveCamera(CameraUpdateFactory.newLatLngZoom(LatLng(targetLat,targetLon),targetZoom))
                             view.addOnDidFinishRenderingFrameListener { fully,_ ->
                                 if(fully && !requested.get()) activity.runOnUiThread {
                                     if(requested.get()) return@runOnUiThread
-                                    if(map.style?.getSource("imagery")!=null && view.foreground==null) {
-                                        if(positioned.compareAndSet(false,true)) { map.moveCamera(CameraUpdateFactory.newLatLngZoom(LatLng(37.5665,126.9780),12.0));return@runOnUiThread }
-                                        val features=map.queryRenderedFeatures(RectF(0f,0f,view.width.toFloat(),view.height.toFloat()),*(if(vector) arrayOf("places") else arrayOf("imagery")))
+                                    val requiredSource = if (worldCheck) "world" else "imagery"
+                                    val checkLayers = if (worldCheck) arrayOf("world-earth", "world-places") else if (vector) arrayOf("places") else arrayOf("imagery")
+                                    if(map.style?.getSource(requiredSource)!=null && view.foreground==null) {
+                                        if(positioned.compareAndSet(false,true)) { map.moveCamera(CameraUpdateFactory.newLatLngZoom(LatLng(targetLat,targetLon),targetZoom));return@runOnUiThread }
+                                        val features=map.queryRenderedFeatures(RectF(0f,0f,view.width.toFloat(),view.height.toFloat()),*checkLayers)
                                         if((!vector || features.isNotEmpty()) && requested.compareAndSet(false,true)) {
                                             view.postDelayed({ map.snapshot { bitmap -> image.set(bitmap);finished.countDown() } },1000)
                                         }
@@ -88,12 +90,13 @@ class MapRenderingTest {
             File(context.cacheDir,if(vector) "vector-render.png" else "raster-render.png").outputStream().use { bitmap.compress(Bitmap.CompressFormat.PNG,100,it) }
             assertTrue("Actual map pixels: ${colors.size}, ${colors.take(12)} (${bitmap.width}x${bitmap.height})",colors.size > if(vector) 20 else 500)
             if(vector) {
-                assertTrue("Visible Korean label pixels: $textPixels",textPixels>10)
+                assertTrue("Visible label pixels: $textPixels",textPixels>10)
                 instrumentation.uiAutomation.takeScreenshot().let { screen -> File(context.cacheDir,"vector-screen.png").outputStream().use { screen.compress(Bitmap.CompressFormat.PNG,100,it) } }
                 File(context.cacheDir,"vector-glyphs.txt").writeText(glyphEvents.joinToString("\n"))
                 assertTrue(glyphEvents.joinToString(),glyphEvents.none { it.startsWith("ERROR") })
                 scenario.onActivity { activity -> find(activity.window.decorView)!!.getMapAsync { map ->
-                    val labels=map.queryRenderedFeatures(RectF(0f,0f,10000f,10000f),"places")
+                    val labelLayer = if (worldCheck) "world-places" else "places"
+                    val labels=map.queryRenderedFeatures(RectF(0f,0f,10000f,10000f),labelLayer)
                     assertTrue("Offline place labels are placed",labels.isNotEmpty())
                 } }
             }
@@ -106,6 +109,7 @@ class MapRenderingTest {
         }
     }
     @Test fun builtInMapRendersWithoutImport() { render("",true) }
+    @Test fun worldMapRendersOutsideKoreaOffline() { render("", true, targetLat = 51.5074, targetLon = -0.1278, targetZoom = 5.5, worldCheck = true) }
     @Test fun rasterPixelsRenderOffline() { render("seoul-sample.tacmap",false) }
     @Test fun vectorRoadsAndLabelsRenderOffline() { render("seoul-lite.tacmap",true) }
 }

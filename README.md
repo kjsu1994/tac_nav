@@ -1,6 +1,6 @@
 # Tac_Nav
 
-인터넷 권한 없이 실행하는 Galaxy / Android용 WGS84 · MGRS 좌표/지도 앱입니다. **한반도 전체 경량 2D 지도를 APK에 기본 포함**합니다. 설치 후 지도 파일을 따로 준비할 필요가 없습니다. 실제 위성영상은 선택 반입하며, 현재는 **현장 검증 전 개발 버전**입니다.
+인터넷 권한 없이 실행하는 Galaxy / Android용 WGS84 · MGRS 좌표/지도 앱입니다. **전세계 기본 2D 지도(`z0~z6`)와 한반도 전체 상세 2D 지도(`z0~z13`)를 2계층으로 APK에 기본 포함**합니다. 설치 후 지도 파일을 따로 준비할 필요가 없습니다. 실제 위성영상 및 해외 상세 권역 지도는 선택 반입하며, 현재는 **현장 검증 전 개발 버전**입니다.
 
 ## 기능
 
@@ -23,9 +23,17 @@
 소스에서 빌드할 때는 Python 3.12 이상으로 기본 지도 데이터를 먼저 준비합니다. 대용량 원본은 Git 이력에 넣지 않고 개발 배포 파일에서 받아 SHA-256을 검증합니다. 휴대폰 사용자는 완성된 APK만 설치하면 됩니다.
 
 ```powershell
-python tools/setup_builtin_map.py
-# 이미 지도팩이 있다면: python tools/setup_builtin_map.py samples/Korean_Peninsula_OSM_2026_2D.tacmap
+python tools/setup_builtin_map.py --map korea
+# 전세계 기본 베이스맵 재제작:
+python tools/build_world_map.py samples/World_OSM_2026_2D_z6.tacmap --pmtiles pmtiles --date 2026-12-21 --maxzoom 6 --write-manifest app/src/main/assets/maps/world-manifest.json
+python tools/setup_builtin_map.py --map world samples/World_OSM_2026_2D_z6.tacmap
+# 이미 한반도 지도팩이 있다면: python tools/setup_builtin_map.py --map korea samples/Korean_Peninsula_OSM_2026_2D.tacmap
 ```
+
+- `manifest.json` (한반도 상세 2D): 296,502,596 bytes (`z0~z13`, `124~132°E, 32~43.2°N`)
+- `world-manifest.json` (전세계 기본 2D): 45,197,705 bytes (`z0~z6`, `-180~180°E, -85.05~85.05°N`, OSM `2026-12-21`)
+- 두 지도는 `MapLibre` 합성 스타일에서 `world`(z0~z6, 초과 시 오버줌) 위에 상세 벡터 또는 외부 반입 위성/권역 `.tacmap`을 중첩해 표시합니다. 한반도 밖에서도 빈 화면 없이 전세계 지도가 보이며, 반입 팩 경계 밖 역시 전세계 베이스맵이 배경으로 유지됩니다.
+- 해외 지명 라벨은 미지원 문자 깨짐을 줄이기 위해 `name:ko → name:en → name` 순서로 표시합니다.
 
 기본 지도는 APK의 압축하지 않은 PMTiles 자산을 직접 읽습니다. 첫 실행 시 지도 반입이나 내부 저장소 사본 생성이 없으며, 앱을 다시 열어도 지도를 복사하지 않습니다.
 
