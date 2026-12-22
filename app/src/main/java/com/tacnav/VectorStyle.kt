@@ -40,6 +40,7 @@ private fun protomapsLayers(
     idPrefix: String,
     minZoomFloor: Int = 0,
     excludeBoundsForSymbols: List<Double>? = null,
+    overlayOnly: Boolean = false,
 ): JSONArray {
     val templates = JSONArray(
         """
@@ -57,10 +58,12 @@ private fun protomapsLayers(
         ]
         """.trimIndent(),
     )
+    val overlayIds = setOf("roads", "boundaries", "road-labels", "places", "waterways")
     val layers = JSONArray()
     for (i in 0 until templates.length()) {
         val layer = templates.getJSONObject(i)
         val rawId = layer.getString("id")
+        if (overlayOnly && rawId !in overlayIds) continue
         layer.put("id", "$idPrefix$rawId")
         layer.put("source", sourceId)
         val effectiveMin = maxOf(layer.optInt("minzoom", 0), minZoomFloor)
@@ -107,10 +110,7 @@ fun compositeVectorStyle(
     if (detail.maxZoom <= world.maxZoom) return vectorStyle(detailUrl, detail)
     val detailStartZoom = world.maxZoom + 1
     val layers = JSONArray().put(backgroundLayer())
-    // Hide world place labels inside the detail region only when detail layers are active;
-    // keep labels separate via a dedicated world-places-korea or use maxzoom on Korea overlap.
     appendLayers(layers, protomapsLayers("world", "world-", minZoomFloor = 0, excludeBoundsForSymbols = detail.bounds))
-    // Show world place labels inside detail bounds strictly below detailStartZoom (z0..world.maxZoom).
     layers.put(
         JSONObject("""
             {"id":"world-places-detail-low","type":"symbol","source":"world","source-layer":"places",
@@ -138,34 +138,46 @@ fun compositeVectorStyle(
         .toString()
 }
 
-// Raster satellite packs sit on top of the bundled global vector basemap so outside areas remain usable.
+// Hybrid satellite style: global vector base -> raster satellite (adjustable opacity) -> optional 2D roads/labels overlay.
 fun rasterOverWorldStyle(
     worldUrl: String,
     world: MapManifest,
     rasterUrl: String,
     raster: MapManifest,
+    rasterOpacity: Float = 1.0f,
+    roadOverlayUrl: String? = null,
+    roadOverlay: MapManifest? = null,
+    showVectorOverlay: Boolean = false,
 ): String {
+    val sources = JSONObject()
+        .put("world", vectorSource(worldUrl, world))
+        .put(
+            "imagery",
+            JSONObject()
+                .put("type", "raster")
+                .put("url", rasterUrl)
+                .put("tileSize", 256)
+                .put("minzoom", raster.minZoom)
+                .put("maxzoom", raster.maxZoom)
+                .put("bounds", JSONArray(raster.bounds)),
+        )
     val layers = JSONArray().put(backgroundLayer())
     appendLayers(layers, protomapsLayers("world", "world-"))
-    layers.put(JSONObject().put("id", "imagery").put("type", "raster").put("source", "imagery"))
+    layers.put(
+        JSONObject()
+            .put("id", "imagery")
+            .put("type", "raster")
+            .put("source", "imagery")
+            .put("paint", JSONObject().put("raster-opacity", rasterOpacity.coerceIn(0.1f, 1.0f))),
+    )
+    if (showVectorOverlay && roadOverlayUrl != null && roadOverlay != null) {
+        sources.put("hybrid-overlay", vectorSource(roadOverlayUrl, roadOverlay))
+        appendLayers(layers, protomapsLayers("hybrid-overlay", "overlay-", minZoomFloor = 5, overlayOnly = true))
+    }
     return JSONObject()
         .put("version", 8)
         .put("glyphs", LOCAL_GLYPHS)
-        .put(
-            "sources",
-            JSONObject()
-                .put("world", vectorSource(worldUrl, world))
-                .put(
-                    "imagery",
-                    JSONObject()
-                        .put("type", "raster")
-                        .put("url", rasterUrl)
-                        .put("tileSize", 256)
-                        .put("minzoom", raster.minZoom)
-                        .put("maxzoom", raster.maxZoom)
-                        .put("bounds", JSONArray(raster.bounds)),
-                ),
-        )
+        .put("sources", sources)
         .put("layers", layers)
         .toString()
 }

@@ -53,20 +53,38 @@ data class InstalledMap(
     val directory: File,
     val worldBase: MapManifest? = null,
     val defaultBounds: List<Double>? = null,
+    val hybridOverlay: MapManifest? = null,
 ) {
     val builtIn: Boolean get() = id == BUILT_IN_MAP_ID
+    val isRaster: Boolean get() = manifest.kind != "protomaps-v4"
     val totalBytes: Long get() = manifest.tileBytes + (worldBase?.tileBytes ?: 0L)
     private val tileUrl: String get() = if(builtIn) "pmtiles://asset://maps/${manifest.tileFile}" else "pmtiles://file://${File(directory,manifest.tileFile).absolutePath}"
     private val worldUrl: String? get() = worldBase?.let { "pmtiles://asset://maps/${it.tileFile}" }
-    fun style(): String {
+    private val overlayUrl: String? get() = hybridOverlay?.let { "pmtiles://asset://maps/${it.tileFile}" }
+    fun maxNativeZoomAt(point: GeoPoint): Int {
+        if (manifest.contains(point)) return manifest.maxZoom
+        if (hybridOverlay?.contains(point) == true) return hybridOverlay.maxZoom
+        return worldBase?.maxZoom ?: manifest.maxZoom
+    }
+    fun style(rasterOpacity: Float = 1.0f, showVectorOverlay: Boolean = true): String {
         val base = worldBase
         val baseUrl = worldUrl
         return if (manifest.kind == "protomaps-v4") {
             if (base != null && baseUrl != null) compositeVectorStyle(baseUrl, base, tileUrl, manifest)
             else vectorStyle(tileUrl, manifest)
         } else {
-            if (base != null && baseUrl != null) rasterOverWorldStyle(baseUrl, base, tileUrl, manifest)
-            else JSONObject().put("version",8).put("sources",JSONObject().put("imagery",JSONObject()
+            if (base != null && baseUrl != null) {
+                rasterOverWorldStyle(
+                    worldUrl = baseUrl,
+                    world = base,
+                    rasterUrl = tileUrl,
+                    raster = manifest,
+                    rasterOpacity = rasterOpacity,
+                    roadOverlayUrl = overlayUrl,
+                    roadOverlay = hybridOverlay,
+                    showVectorOverlay = showVectorOverlay,
+                )
+            } else JSONObject().put("version",8).put("sources",JSONObject().put("imagery",JSONObject()
                 .put("type","raster").put("url",tileUrl)
                 .put("tileSize",256).put("minzoom",manifest.minZoom).put("maxzoom",manifest.maxZoom).put("bounds",JSONArray(manifest.bounds))))
                 .put("layers",JSONArray().put(JSONObject().put("id","background").put("type","background").put("paint",JSONObject().put("background-color","#18211e")))
@@ -89,7 +107,7 @@ class MapPackStore(private val context: Context) {
             defaultBounds = detail.bounds,
         )
         return listOf(builtInMap) + root.listFiles().orEmpty().filter { it.isDirectory && !it.name.startsWith('.') }.mapNotNull { dir ->
-            runCatching { InstalledMap(dir.name,MapManifest.parse(File(dir,"manifest.json").readText()),dir,worldBase=world) }.getOrNull()
+            runCatching { InstalledMap(dir.name,MapManifest.parse(File(dir,"manifest.json").readText()),dir,worldBase=world,hybridOverlay=detail) }.getOrNull()
         }.sortedBy { it.manifest.name }
     }
     fun import(input: InputStream): InstalledMap {

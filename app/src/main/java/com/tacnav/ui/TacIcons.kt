@@ -212,6 +212,90 @@ object TacIcons {
             moveTo(7f, 7f); lineTo(17f, 7f); lineTo(17f, 17f); lineTo(7f, 17f); close()
         }
     }
+    val Layers = strokeIcon("Layers") {
+        stroke {
+            moveTo(12f, 4f); lineTo(20.5f, 8.5f); lineTo(12f, 13f); lineTo(3.5f, 8.5f); close()
+            moveTo(3.5f, 12.5f); lineTo(12f, 17f); lineTo(20.5f, 12.5f)
+            moveTo(3.5f, 16.5f); lineTo(12f, 21f); lineTo(20.5f, 16.5f)
+        }
+    }
+    val Search = strokeIcon("Search") {
+        stroke {
+            circle(11f, 11f, 6.5f)
+            moveTo(16f, 16f); lineTo(20.5f, 20.5f)
+        }
+    }
+    val Measure = strokeIcon("Measure") {
+        stroke {
+            moveTo(3.5f, 16.5f); lineTo(16.5f, 3.5f); lineTo(20.5f, 7.5f); lineTo(7.5f, 20.5f); close()
+            moveTo(9f, 11f); lineTo(11f, 13f)
+            moveTo(12f, 8f); lineTo(13.8f, 9.8f)
+            moveTo(6f, 14f); lineTo(7.8f, 15.8f)
+        }
+    }
+    val Lock = strokeIcon("Lock") {
+        stroke {
+            moveTo(6f, 11f); lineTo(18f, 11f); lineTo(18f, 20f); lineTo(6f, 20f); close()
+            moveTo(8.5f, 11f); lineTo(8.5f, 8f)
+            arcTo(3.5f, 3.5f, 0f, isMoreThanHalf = false, isPositiveArc = true, 15.5f, 8f)
+            lineTo(15.5f, 11f)
+        }
+        filled { circle(12f, 15.5f, 1.4f) }
+    }
+    val Unlock = strokeIcon("Unlock") {
+        stroke {
+            moveTo(6f, 11f); lineTo(18f, 11f); lineTo(18f, 20f); lineTo(6f, 20f); close()
+            moveTo(8.5f, 11f); lineTo(8.5f, 8f)
+            arcTo(3.5f, 3.5f, 0f, isMoreThanHalf = false, isPositiveArc = true, 15f, 6.5f)
+        }
+        filled { circle(12f, 15.5f, 1.4f) }
+    }
+    val Home = strokeIcon("Home") {
+        stroke {
+            moveTo(4f, 11f); lineTo(12f, 4f); lineTo(20f, 11f)
+            moveTo(6.5f, 9.5f); lineTo(6.5f, 20f); lineTo(17.5f, 20f); lineTo(17.5f, 9.5f)
+            moveTo(10f, 20f); lineTo(10f, 14.5f); lineTo(14f, 14.5f); lineTo(14f, 20f)
+        }
+    }
+    val Mountain = strokeIcon("Mountain") {
+        stroke {
+            moveTo(2.5f, 19f); lineTo(9.5f, 6f); lineTo(14f, 13.5f); lineTo(16.8f, 9.5f); lineTo(21.5f, 19f); close()
+        }
+    }
+    val Undo = strokeIcon("Undo") {
+        stroke {
+            moveTo(8f, 7f); lineTo(4f, 11f); lineTo(8f, 15f)
+            moveTo(4.5f, 11f); lineTo(14.5f, 11f)
+            arcTo(4.5f, 4.5f, 0f, isMoreThanHalf = false, isPositiveArc = true, 19f, 15.5f)
+            lineTo(19f, 17f)
+        }
+    }
+    val Eye = strokeIcon("Eye") {
+        stroke {
+            moveTo(2.5f, 12f)
+            curveTo(5.5f, 6.5f, 9f, 5f, 12f, 5f)
+            curveTo(15f, 5f, 18.5f, 6.5f, 21.5f, 12f)
+            curveTo(18.5f, 17.5f, 15f, 19f, 12f, 19f)
+            curveTo(9f, 19f, 5.5f, 17.5f, 2.5f, 12f)
+            close()
+            circle(12f, 12f, 2.8f)
+        }
+    }
+    val CompassDial = strokeIcon("CompassDial") {
+        stroke {
+            circle(12f, 12f, 9f)
+            moveTo(15.5f, 8.5f); lineTo(13.2f, 13.2f); lineTo(8.5f, 15.5f); lineTo(10.8f, 10.8f); close()
+        }
+    }
+    val Eco = strokeIcon("Eco") {
+        stroke {
+            moveTo(19f, 5f)
+            curveTo(10f, 5f, 5f, 10f, 5f, 19f)
+            curveTo(14f, 19f, 19f, 14f, 19f, 5f)
+            close()
+            moveTo(5f, 19f); lineTo(13f, 11f)
+        }
+    }
 }
 
 // Precision tactical reticle replacing raw Unicode "＋" at map center.

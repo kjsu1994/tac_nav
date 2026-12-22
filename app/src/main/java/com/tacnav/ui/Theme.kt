@@ -102,10 +102,29 @@ val NumericTextStyle = TextStyle(
     fontFeatureSettings = "tnum",
 )
 
+val TacEcoPalette = TacPalette(
+    isDark = true,
+    background = Color(0xFF000000),
+    surface = Color(0xFF080A09),
+    surfaceHigh = Color(0xFF121614),
+    outlineSubtle = Color(0xFF222A25),
+    amber = Color(0xFFD98B2B),
+    cyan = Color(0xFF5FA8AA),
+    olive = Color(0xFF7D9960),
+    danger = Color(0xFFC95A50),
+    onSurface = Color(0xFFD5D8CA),
+    onSurfaceMuted = Color(0xFF7A877D),
+    onAmber = Color(0xFF140F08),
+)
+
 @Composable
-fun TacNavTheme(dark: Boolean, content: @Composable () -> Unit) {
-    val palette = if (dark) TacDarkPalette else TacLightPalette
-    val colorScheme = if (dark) {
+fun TacNavTheme(dark: Boolean, ecoMode: Boolean = false, content: @Composable () -> Unit) {
+    val palette = when {
+        ecoMode -> TacEcoPalette
+        dark -> TacDarkPalette
+        else -> TacLightPalette
+    }
+    val colorScheme = if (dark || ecoMode) {
         darkColorScheme(
             primary = palette.amber,
             onPrimary = palette.onAmber,
