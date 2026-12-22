@@ -16,7 +16,17 @@ android {
         versionName = "0.3.0"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         externalNativeBuild { cmake { arguments += "-DANDROID_SUPPORT_FLEXIBLE_PAGE_SIZES=ON" } }
-        ndk { abiFilters += listOf("arm64-v8a", "x86_64") }
+        val arm64Only = providers.gradleProperty("arm64Only").isPresent
+        ndk { abiFilters += if (arm64Only) listOf("arm64-v8a") else listOf("arm64-v8a", "x86_64") }
+    }
+    buildTypes {
+        release {
+            isMinifyEnabled = true
+            isShrinkResources = true
+            proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
+            // Reuse debug keystore for dev distribution until an organization keystore is supplied.
+            signingConfig = signingConfigs.getByName("debug")
+        }
     }
     androidResources { noCompress += "pmtiles" }
     buildFeatures { compose = true }
