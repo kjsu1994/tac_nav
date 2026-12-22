@@ -5,7 +5,7 @@
     <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
     <uses-feature android:name="android.hardware.location.gps" android:required="false" />
     <uses-feature android:glEsVersion="0x00030000" android:required="true" />
-    <application android:name=".TacApplication" android:label="Tac_Nav" android:icon="@drawable/ic_tacnav" android:theme="@style/Theme.TacNav"
+    <application android:name=".TacApplication" android:label="Tac_Nav" android:icon="@mipmap/ic_launcher" android:roundIcon="@mipmap/ic_launcher_round" android:theme="@style/Theme.TacNav"
         android:allowBackup="false" android:fullBackupContent="false" android:dataExtractionRules="@xml/data_extraction_rules"
         android:usesCleartextTraffic="false" android:supportsRtl="true">
         <service android:name="androidx.room.MultiInstanceInvalidationService" tools:node="remove" />
