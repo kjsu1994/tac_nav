@@ -11,6 +11,17 @@ private val Context.settingsData by preferencesDataStore("settings")
 
 enum class ThemeMode(val label: String) { SYSTEM("시스템"), LIGHT("주간"), DARK("야간") }
 
+enum class AppLanguage(val label: String) { KO("한국어"), EN("English") }
+
+enum class MapLanguage(val label: String, val fields: List<String>) {
+    KO("한국어", listOf("name:ko", "name:en", "name")),
+    EN("English", listOf("name:en", "name", "name:ko")),
+    LOCAL("현지 원문", listOf("name", "name:en", "name:ko")),
+    JA("日本語", listOf("name:ja", "name:en", "name")),
+    ZH("中文(简)", listOf("name:zh-Hans", "name:en", "name")),
+    RU("Русский", listOf("name:ru", "name:en", "name")),
+}
+
 data class AppSettings(
     val coordinateFormat: CoordinateFormat = CoordinateFormat.DD,
     val mgrsDigits: Int = 5,
@@ -18,6 +29,8 @@ data class AppSettings(
     val northReference: NorthReference = NorthReference.TRUE,
     val autoNorth: Boolean = true,
     val theme: ThemeMode = ThemeMode.DARK,
+    val appLanguage: AppLanguage = AppLanguage.KO,
+    val mapLanguage: MapLanguage = MapLanguage.KO,
     val trackIntervalSeconds: Int = 5,
     val showGrid: Boolean = true,
     val keepScreenOn: Boolean = false,
@@ -48,6 +61,8 @@ class SettingsStore(context: Context) {
             northReference = enumValue(NorthReference.entries.toTypedArray(), p[stringPreferencesKey("north")], NorthReference.TRUE),
             autoNorth = p[booleanPreferencesKey("autoNorth")] ?: true,
             theme = enumValue(ThemeMode.entries.toTypedArray(), p[stringPreferencesKey("theme")], ThemeMode.DARK),
+            appLanguage = enumValue(AppLanguage.entries.toTypedArray(), p[stringPreferencesKey("appLanguage")], AppLanguage.KO),
+            mapLanguage = enumValue(MapLanguage.entries.toTypedArray(), p[stringPreferencesKey("mapLanguage")], MapLanguage.KO),
             trackIntervalSeconds = (p[intPreferencesKey("interval")] ?: 5).takeIf { it in listOf(1, 5, 10, 30) } ?: 5,
             showGrid = p[booleanPreferencesKey("grid")] ?: true,
             keepScreenOn = p[booleanPreferencesKey("screen")] ?: false,
@@ -84,6 +99,8 @@ class SettingsStore(context: Context) {
         p[stringPreferencesKey("north")] = s.northReference.name
         p[booleanPreferencesKey("autoNorth")] = s.autoNorth
         p[stringPreferencesKey("theme")] = s.theme.name
+        p[stringPreferencesKey("appLanguage")] = s.appLanguage.name
+        p[stringPreferencesKey("mapLanguage")] = s.mapLanguage.name
         p[intPreferencesKey("interval")] = s.trackIntervalSeconds
         p[booleanPreferencesKey("grid")] = s.showGrid
         p[booleanPreferencesKey("screen")] = s.keepScreenOn

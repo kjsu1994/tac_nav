@@ -6,16 +6,31 @@ import org.json.JSONObject
 // Fixed local style for the Protomaps v4 schema; map packs cannot inject URLs or styles.
 private const val LOCAL_GLYPHS = "asset://fonts/{fontstack}/{range}.pbf"
 private const val OCEAN_COLOR = "#152c3b"
-private val GLOBAL_NAME_FIELD = JSONArray("""["coalesce",["get","name:ko"],["get","name:en"],["get","name"],""]""")
-private val PEAK_LABEL_FIELD = JSONArray(
-    """["case",["has","elevation"],["concat",["coalesce",["get","name:ko"],["get","name:en"],["get","name"],""]," ",["to-string",["round",["get","elevation"]]],"m"],["coalesce",["get","name:ko"],["get","name:en"],["get","name"],""]]""",
-)
-private val AIRPORT_LABEL_FIELD = JSONArray(
-    """["case",["has","iata"],["concat",["coalesce",["get","name:ko"],["get","name:en"],["get","name"],""]," (",["get","iata"],")"],["coalesce",["get","name:ko"],["get","name:en"],["get","name"],""]]""",
-)
-private val ROAD_LABEL_FIELD = JSONArray(
-    """["coalesce",["get","name:ko"],["get","name"],["get","name:en"],["get","shield_text"],["get","ref"],""]""",
-)
+private fun coalesceExpr(fields: List<String>): JSONArray = JSONArray().apply {
+    put("coalesce")
+    fields.forEach { put(JSONArray().put("get").put(it)) }
+    put("")
+}
+
+private fun nameField(language: MapLanguage): JSONArray = coalesceExpr(language.fields)
+
+private fun peakLabelField(language: MapLanguage): JSONArray = JSONArray()
+    .put("case")
+    .put(JSONArray().put("has").put("elevation"))
+    .put(JSONArray().put("concat").put(nameField(language)).put(" ").put(JSONArray().put("to-string").put(JSONArray().put("round").put(JSONArray().put("get").put("elevation")))).put("m"))
+    .put(nameField(language))
+
+private fun airportLabelField(language: MapLanguage): JSONArray = JSONArray()
+    .put("case")
+    .put(JSONArray().put("has").put("iata"))
+    .put(JSONArray().put("concat").put(nameField(language)).put(" (").put(JSONArray().put("get").put("iata")).put(")"))
+    .put(nameField(language))
+
+private fun roadLabelField(language: MapLanguage): JSONArray {
+    val ordered = if (language == MapLanguage.KO) listOf("name:ko", "name", "name:en") else language.fields
+    return coalesceExpr(ordered + listOf("shield_text", "ref"))
+}
+
 private val ROAD_REF_FIELD = JSONArray(
     """["coalesce",["get","shield_text"],["get","ref"],""]""",
 )
@@ -53,6 +68,7 @@ private fun protomapsLayers(
     minZoomFloor: Int = 0,
     excludeBoundsForSymbols: List<Double>? = null,
     overlayOnly: Boolean = false,
+    language: MapLanguage = MapLanguage.KO,
 ): JSONArray {
     val templates = JSONArray(
         """
@@ -97,11 +113,11 @@ private fun protomapsLayers(
         if (effectiveMin > 0) layer.put("minzoom", effectiveMin)
         if (layer.getString("type") == "symbol") {
             val field = when (rawId) {
-                "poi-peaks" -> PEAK_LABEL_FIELD
-                "poi-airports" -> AIRPORT_LABEL_FIELD
-                "road-labels" -> ROAD_LABEL_FIELD
+                "poi-peaks" -> peakLabelField(language)
+                "poi-airports" -> airportLabelField(language)
+                "road-labels" -> roadLabelField(language)
                 "road-refs" -> ROAD_REF_FIELD
-                else -> GLOBAL_NAME_FIELD
+                else -> nameField(language)
             }
             layer.getJSONObject("layout").put("text-field", field)
             if (excludeBoundsForSymbols != null && rawId == "places") {
@@ -122,9 +138,9 @@ private fun backgroundLayer(): JSONObject = JSONObject()
     .put("type", "background")
     .put("paint", JSONObject().put("background-color", OCEAN_COLOR))
 
-fun vectorStyle(tileUrl: String, manifest: MapManifest): String {
+fun vectorStyle(tileUrl: String, manifest: MapManifest, language: MapLanguage = MapLanguage.KO): String {
     val layers = JSONArray().put(backgroundLayer())
-    appendLayers(layers, protomapsLayers("imagery", ""))
+    appendLayers(layers, protomapsLayers("imagery", "", language = language))
     return JSONObject()
         .put("version", 8)
         .put("glyphs", LOCAL_GLYPHS)
@@ -140,11 +156,12 @@ fun compositeVectorStyle(
     world: MapManifest,
     detailUrl: String,
     detail: MapManifest,
+    language: MapLanguage = MapLanguage.KO,
 ): String {
-    if (detail.maxZoom <= world.maxZoom) return vectorStyle(detailUrl, detail)
+    if (detail.maxZoom <= world.maxZoom) return vectorStyle(detailUrl, detail, language)
     val detailStartZoom = world.maxZoom + 1
     val layers = JSONArray().put(backgroundLayer())
-    appendLayers(layers, protomapsLayers("world", "world-", minZoomFloor = 0, excludeBoundsForSymbols = detail.bounds))
+    appendLayers(layers, protomapsLayers("world", "world-", minZoomFloor = 0, excludeBoundsForSymbols = detail.bounds, language = language))
     layers.put(
         JSONObject("""
             {"id":"world-places-detail-low","type":"symbol","source":"world","source-layer":"places",
@@ -155,10 +172,10 @@ fun compositeVectorStyle(
             put("filter", JSONArray().put("all")
                 .put(JSONArray("""["<=",["coalesce",["get","min_zoom"],0],["zoom"]]"""))
                 .put(JSONArray().put("within").put(bboxPolygon(detail.bounds))))
-            getJSONObject("layout").put("text-field", GLOBAL_NAME_FIELD)
+            getJSONObject("layout").put("text-field", nameField(language))
         },
     )
-    appendLayers(layers, protomapsLayers("imagery", "", minZoomFloor = detailStartZoom))
+    appendLayers(layers, protomapsLayers("imagery", "", minZoomFloor = detailStartZoom, language = language))
     return JSONObject()
         .put("version", 8)
         .put("glyphs", LOCAL_GLYPHS)
@@ -182,6 +199,7 @@ fun rasterOverWorldStyle(
     roadOverlayUrl: String? = null,
     roadOverlay: MapManifest? = null,
     showVectorOverlay: Boolean = false,
+    language: MapLanguage = MapLanguage.KO,
 ): String {
     val sources = JSONObject()
         .put("world", vectorSource(worldUrl, world))
@@ -196,7 +214,7 @@ fun rasterOverWorldStyle(
                 .put("bounds", JSONArray(raster.bounds)),
         )
     val layers = JSONArray().put(backgroundLayer())
-    appendLayers(layers, protomapsLayers("world", "world-"))
+    appendLayers(layers, protomapsLayers("world", "world-", language = language))
     layers.put(
         JSONObject()
             .put("id", "imagery")
@@ -206,7 +224,7 @@ fun rasterOverWorldStyle(
     )
     if (showVectorOverlay && roadOverlayUrl != null && roadOverlay != null) {
         sources.put("hybrid-overlay", vectorSource(roadOverlayUrl, roadOverlay))
-        appendLayers(layers, protomapsLayers("hybrid-overlay", "overlay-", minZoomFloor = 5, overlayOnly = true))
+        appendLayers(layers, protomapsLayers("hybrid-overlay", "overlay-", minZoomFloor = 5, overlayOnly = true, language = language))
     }
     return JSONObject()
         .put("version", 8)

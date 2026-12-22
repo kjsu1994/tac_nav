@@ -105,7 +105,9 @@ fun TacNavApp(vm: NavViewModel = viewModel()) {
         ThemeMode.SYSTEM -> isSystemInDarkTheme()
     }
     TacNavTheme(dark = dark, ecoMode = settings.ecoMode) {
+        CompositionLocalProvider(LocalTacStrings provides tacStringsFor(settings.appLanguage)) {
         val p = TacColors.current
+        val s = S.current
         val context = LocalContext.current
         val activity = context as Activity
         val lifecycle = LocalLifecycleOwner.current.lifecycle
@@ -212,8 +214,11 @@ fun TacNavApp(vm: NavViewModel = viewModel()) {
             val next = message ?: return@LaunchedEffect
             toastText = next
             vm.message.value = null
+        }
+        LaunchedEffect(toastText) {
+            val shown = toastText ?: return@LaunchedEffect
             delay(2600)
-            if (toastText == next) toastText = null
+            if (toastText == shown) toastText = null
         }
         LaunchedEffect(permissionEpoch, lifecycle) {
             lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
@@ -413,18 +418,18 @@ fun TacNavApp(vm: NavViewModel = viewModel()) {
                     HorizontalDivider(thickness = 1.dp, color = p.outlineSubtle)
                     NavigationBar(containerColor = p.surface, tonalElevation = 0.dp) {
                         val tabs = listOf(
-                            "지도" to TacIcons.MapTab,
-                            "좌표" to TacIcons.CoordTab,
-                            "지점·기록" to TacIcons.RecordsTab,
-                            "설정" to TacIcons.SettingsTab,
+                            Triple("지도", s.tabMap, TacIcons.MapTab),
+                            Triple("좌표", s.tabCoord, TacIcons.CoordTab),
+                            Triple("지점·기록", s.tabRecords, TacIcons.RecordsTab),
+                            Triple("설정", s.tabSettings, TacIcons.SettingsTab),
                         )
-                        tabs.forEach { (name, icon) ->
-                            val selected = page == name
+                        tabs.forEach { (id, label, icon) ->
+                            val selected = page == id
                             NavigationBarItem(
                                 selected = selected,
-                                onClick = { page = name },
+                                onClick = { page = id },
                                 icon = { Icon(icon, contentDescription = null, modifier = Modifier.size(22.dp)) },
-                                label = { Text(name, style = MaterialTheme.typography.labelSmall, fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium) },
+                                label = { Text(label, style = MaterialTheme.typography.labelSmall, fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium) },
                                 colors = NavigationBarItemDefaults.colors(
                                     selectedIconColor = p.amber,
                                     selectedTextColor = p.amber,
@@ -755,7 +760,7 @@ fun TacNavApp(vm: NavViewModel = viewModel()) {
                                             }
                                         }
                                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                                            Text("지도 중심", style = MaterialTheme.typography.labelMedium, color = p.onSurfaceMuted)
+                                            Text(s.mapCenter, style = MaterialTheme.typography.labelMedium, color = p.onSurfaceMuted)
                                             Surface(shape = RoundedCornerShape(999.dp), color = p.surfaceHigh) {
                                                 Text(
                                                     "MGRS · ${10.0.pow(5 - settings.mgrsDigits).toInt()} m 셀",
@@ -788,7 +793,7 @@ fun TacNavApp(vm: NavViewModel = viewModel()) {
                                             Button(onClick = { savingWaypointAt = center }, modifier = Modifier.weight(1f).height(46.dp), shape = RoundedCornerShape(14.dp)) {
                                                 Icon(TacIcons.Pin, contentDescription = null, modifier = Modifier.size(18.dp))
                                                 Spacer(Modifier.width(6.dp))
-                                                Text("지점 저장")
+                                                Text(s.saveWaypoint)
                                             }
                                             OutlinedButton(
                                                 onClick = {
@@ -801,7 +806,7 @@ fun TacNavApp(vm: NavViewModel = viewModel()) {
                                             ) {
                                                 Icon(TacIcons.Plus, contentDescription = null, modifier = Modifier.size(18.dp))
                                                 Spacer(Modifier.width(6.dp))
-                                                Text("경유점 +")
+                                                Text(s.addRoutePoint)
                                             }
                                         }
                                         if (route.isNotEmpty()) {
@@ -811,7 +816,7 @@ fun TacNavApp(vm: NavViewModel = viewModel()) {
                                                     style = NumericTextStyle.copy(fontSize = 12.sp),
                                                     color = p.amber,
                                                 )
-                                                TextButton(onClick = { vm.route.value = emptyList() }) { Text("선 지우기", color = p.onSurfaceMuted) }
+                                                TextButton(onClick = { vm.route.value = emptyList() }) { Text(s.clearRoute, color = p.onSurfaceMuted) }
                                             }
                                         }
                                     }
@@ -1071,8 +1076,9 @@ fun TacNavApp(vm: NavViewModel = viewModel()) {
                         ) { Text("KML (.kml) — 구글 어스 호환") }
                     }
                 },
-                confirmButton = { TextButton(onClick = { exportMenu = false }) { Text("취소") } },
+                confirmButton = { TextButton(onClick = { exportMenu = false }) { Text(s.cancel) } },
             )
+        }
         }
     }
 }
@@ -1390,9 +1396,10 @@ private fun CoordinateScreen(
     var error by remember { mutableStateOf<String?>(null) }
 
     Column(modifier.background(p.background)) {
+        val s = S.current
         StickyScreenHeader(
-            title = "좌표 변환",
-            subtitle = "WGS84 위경도 ↔ MGRS · 완전 오프라인",
+            title = s.coordTitle,
+            subtitle = s.coordSubtitle,
             action = {
                 Surface(shape = RoundedCornerShape(12.dp), color = p.surfaceHigh) {
                     Row(Modifier.padding(3.dp)) {
@@ -1543,9 +1550,10 @@ private fun RecordsScreen(
     }
 
     Column(modifier.background(p.background)) {
+        val s = S.current
         StickyScreenHeader(
-            title = "지점 · 이동기록",
-            subtitle = "이 기기에만 로컬 저장 · 자동 공유 없음",
+            title = s.recordsTitle,
+            subtitle = s.recordsSubtitle,
             action = {
                 Button(
                     onClick = onToggleRecording,
@@ -1555,7 +1563,7 @@ private fun RecordsScreen(
                 ) {
                     Icon(if (recording) TacIcons.StopSquare else TacIcons.RecordDot, contentDescription = null, modifier = Modifier.size(16.dp))
                     Spacer(Modifier.width(6.dp))
-                    Text(if (recording) "기록 종료" else "기록 시작", style = MaterialTheme.typography.labelLarge)
+                    Text(if (recording) s.stopRec else s.startRec, style = MaterialTheme.typography.labelLarge)
                 }
             },
         )
@@ -1753,49 +1761,54 @@ private fun SettingsScreen(
     modifier: Modifier,
 ) {
     val p = TacColors.current
+    val s = S.current
     var licenseMap by remember { mutableStateOf<InstalledMap?>(null) }
     licenseMap?.let { map -> MapLicenseDialog(map) { licenseMap = null } }
 
     Column(modifier.background(p.background)) {
         StickyScreenHeader(
-            title = "설정",
-            subtitle = "변경 사항은 기기에 자동 저장됩니다.",
+            title = s.settingsTitle,
+            subtitle = s.settingsSubtitle,
             action = {
                 Button(onClick = onImport, enabled = !busy, shape = RoundedCornerShape(12.dp), contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp)) {
                     Icon(TacIcons.Plus, contentDescription = null, modifier = Modifier.size(16.dp))
                     Spacer(Modifier.width(4.dp))
-                    Text(".tacmap 반입", style = MaterialTheme.typography.labelLarge)
+                    Text(s.importPack, style = MaterialTheme.typography.labelLarge)
                 }
             },
         )
         LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(20.dp), verticalArrangement = Arrangement.spacedBy(20.dp)) {
             item {
-                SectionGroupCard("좌표 · 방위") {
-                    SettingChoice("좌표 표시", CoordinateFormat.entries.map { it.label }, settings.coordinateFormat.ordinal) { index -> update { it.copy(coordinateFormat = CoordinateFormat.entries[index]) } }
+                SectionGroupCard(s.groupCoordNorth) {
+                    SettingChoice(s.coordFormat, CoordinateFormat.entries.map { it.label }, settings.coordinateFormat.ordinal) { index -> update { it.copy(coordinateFormat = CoordinateFormat.entries[index]) } }
                     HorizontalDivider(color = p.outlineSubtle)
-                    SettingChoice("MGRS 정밀도", listOf("10 km", "1 km", "100 m", "10 m", "1 m"), (settings.mgrsDigits - 1).coerceIn(0, 4)) { index -> update { it.copy(mgrsDigits = index + 1) } }
+                    SettingChoice(s.mgrsPrecision, listOf("10 km", "1 km", "100 m", "10 m", "1 m"), (settings.mgrsDigits - 1).coerceIn(0, 4)) { index -> update { it.copy(mgrsDigits = index + 1) } }
                     Text("표기 정밀도이며 GPS 정확도가 아닙니다.", style = MaterialTheme.typography.bodySmall, color = p.onSurfaceMuted)
                     HorizontalDivider(color = p.outlineSubtle)
-                    SettingToggle("6400밀 함께 표시", settings.showMils) { value -> update { it.copy(showMils = value) } }
+                    SettingToggle(s.showMils, settings.showMils) { value -> update { it.copy(showMils = value) } }
                     HorizontalDivider(color = p.outlineSubtle)
-                    SettingToggle("방위 기준 자동 선택 (GPS 연동)", settings.autoNorth) { value -> update { it.copy(autoNorth = value) } }
+                    SettingToggle(s.autoNorth, settings.autoNorth) { value -> update { it.copy(autoNorth = value) } }
                     NorthCorrectionCard(resolvedNorth)
                     if (!settings.autoNorth) {
-                        SettingChoice("수동 방위 기준", NorthReference.entries.map { it.label }, settings.northReference.ordinal) { index -> update { it.copy(northReference = NorthReference.entries[index]) } }
+                        SettingChoice(s.manualNorth, NorthReference.entries.map { it.label }, settings.northReference.ordinal) { index -> update { it.copy(northReference = NorthReference.entries[index]) } }
                     }
                 }
             }
             item {
-                SectionGroupCard("화면 · 지도 · 절전") {
-                    SettingChoice("화면", ThemeMode.entries.map { it.label }, settings.theme.ordinal) { index -> update { it.copy(theme = ThemeMode.entries[index]) } }
+                SectionGroupCard(s.groupDisplayMap) {
+                    SettingChoice(s.appLanguage, AppLanguage.entries.map { it.label }, settings.appLanguage.ordinal) { index -> update { it.copy(appLanguage = AppLanguage.entries[index]) } }
                     HorizontalDivider(color = p.outlineSubtle)
-                    SettingToggle("OLED 절전 모드 (Eco)", settings.ecoMode) { value -> update { it.copy(ecoMode = value) } }
+                    SettingChoice(s.mapLanguage, MapLanguage.entries.map { it.label }, settings.mapLanguage.ordinal) { index -> update { it.copy(mapLanguage = MapLanguage.entries[index]) } }
                     HorizontalDivider(color = p.outlineSubtle)
-                    SettingToggle("MGRS 격자", settings.showGrid) { value -> update { it.copy(showGrid = value) } }
+                    SettingChoice(s.themeLabel, ThemeMode.entries.map { it.label }, settings.theme.ordinal) { index -> update { it.copy(theme = ThemeMode.entries[index]) } }
                     HorizontalDivider(color = p.outlineSubtle)
-                    SettingToggle("두 손가락 지도 회전", settings.allowMapRotation) { value -> update { it.copy(allowMapRotation = value) } }
+                    SettingToggle(s.ecoMode, settings.ecoMode) { value -> update { it.copy(ecoMode = value) } }
                     HorizontalDivider(color = p.outlineSubtle)
-                    SettingToggle("지도 사용 중 화면 켜짐 유지", settings.keepScreenOn) { value -> update { it.copy(keepScreenOn = value) } }
+                    SettingToggle(s.mgrsGrid, settings.showGrid) { value -> update { it.copy(showGrid = value) } }
+                    HorizontalDivider(color = p.outlineSubtle)
+                    SettingToggle(s.allowRotation, settings.allowMapRotation) { value -> update { it.copy(allowMapRotation = value) } }
+                    HorizontalDivider(color = p.outlineSubtle)
+                    SettingToggle(s.keepScreenOn, settings.keepScreenOn) { value -> update { it.copy(keepScreenOn = value) } }
                 }
             }
             item {

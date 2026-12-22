@@ -66,12 +66,12 @@ data class InstalledMap(
         if (hybridOverlay?.contains(point) == true) return hybridOverlay.maxZoom
         return worldBase?.maxZoom ?: manifest.maxZoom
     }
-    fun style(rasterOpacity: Float = 1.0f, showVectorOverlay: Boolean = true): String {
+    fun style(rasterOpacity: Float = 1.0f, showVectorOverlay: Boolean = true, language: MapLanguage = MapLanguage.KO): String {
         val base = worldBase
         val baseUrl = worldUrl
         return if (manifest.kind == "protomaps-v4") {
-            if (base != null && baseUrl != null) compositeVectorStyle(baseUrl, base, tileUrl, manifest)
-            else vectorStyle(tileUrl, manifest)
+            if (base != null && baseUrl != null) compositeVectorStyle(baseUrl, base, tileUrl, manifest, language)
+            else vectorStyle(tileUrl, manifest, language)
         } else {
             if (base != null && baseUrl != null) {
                 rasterOverWorldStyle(
@@ -83,6 +83,7 @@ data class InstalledMap(
                     roadOverlayUrl = overlayUrl,
                     roadOverlay = hybridOverlay,
                     showVectorOverlay = showVectorOverlay,
+                    language = language,
                 )
             } else JSONObject().put("version",8).put("sources",JSONObject().put("imagery",JSONObject()
                 .put("type","raster").put("url",tileUrl)

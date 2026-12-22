@@ -9,6 +9,8 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -139,6 +141,7 @@ fun SearchSheet(
     onDismiss: () -> Unit,
 ) {
     val p = TacColors.current
+    val s = S.current
     var query by remember { mutableStateOf("") }
     val results = remember(query, waypoints, places) {
         OfflineSearch.search(query, waypoints, places)
@@ -152,11 +155,11 @@ fun SearchSheet(
             Modifier.fillMaxWidth().heightIn(max = 520.dp).padding(horizontal = 20.dp, vertical = 6.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            Text("오프라인 통합 검색", style = MaterialTheme.typography.titleMedium, color = p.onSurface)
+            Text(s.searchTitle, style = MaterialTheme.typography.titleMedium, color = p.onSurface)
             OutlinedTextField(
                 value = query,
                 onValueChange = { query = it.take(80) },
-                placeholder = { Text("도시·산·저장 지점·MGRS·위경도") },
+                placeholder = { Text(s.searchPlaceholder) },
                 leadingIcon = { Icon(TacIcons.Search, contentDescription = null, tint = p.amber, modifier = Modifier.size(18.dp)) },
                 trailingIcon = {
                     if (query.isNotEmpty()) {
@@ -239,6 +242,7 @@ fun LayerSwitcherSheet(
     onDismiss: () -> Unit,
 ) {
     val p = TacColors.current
+    val s = S.current
     val activeMap = maps.firstOrNull { it.id == settings.activeMap }
     ModalBottomSheet(
         onDismissRequest = onDismiss,
@@ -249,7 +253,7 @@ fun LayerSwitcherSheet(
             Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 6.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp),
         ) {
-            Text("지도 레이어 · 표시 옵션", style = MaterialTheme.typography.titleMedium, color = p.onSurface)
+            Text(s.layerTitle, style = MaterialTheme.typography.titleMedium, color = p.onSurface)
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 maps.forEach { map ->
                     val active = map.id == settings.activeMap
@@ -290,9 +294,21 @@ fun LayerSwitcherSheet(
                 }
             }
             HorizontalDivider(color = p.outlineSubtle)
-            SheetToggle("MGRS 격자", settings.showGrid) { v -> onUpdateSettings { it.copy(showGrid = v) } }
-            SheetToggle("두 손가락 지도 회전", settings.allowMapRotation) { v -> onUpdateSettings { it.copy(allowMapRotation = v) } }
-            SheetToggle("OLED 절전 모드 (Eco)", settings.ecoMode) { v -> onUpdateSettings { it.copy(ecoMode = v) } }
+            Text(s.mapLanguage, style = MaterialTheme.typography.labelMedium, color = p.onSurfaceMuted)
+            Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                MapLanguage.entries.forEach { lang ->
+                    FilterChip(
+                        selected = settings.mapLanguage == lang,
+                        onClick = { onUpdateSettings { it.copy(mapLanguage = lang) } },
+                        label = { Text(lang.label) },
+                        shape = RoundedCornerShape(10.dp),
+                    )
+                }
+            }
+            HorizontalDivider(color = p.outlineSubtle)
+            SheetToggle(s.mgrsGrid, settings.showGrid) { v -> onUpdateSettings { it.copy(showGrid = v) } }
+            SheetToggle(s.allowRotation, settings.allowMapRotation) { v -> onUpdateSettings { it.copy(allowMapRotation = v) } }
+            SheetToggle(s.ecoMode, settings.ecoMode) { v -> onUpdateSettings { it.copy(ecoMode = v) } }
             HorizontalDivider(color = p.outlineSubtle)
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
@@ -344,6 +360,7 @@ fun LongPressSheet(
     onDismiss: () -> Unit,
 ) {
     val p = TacColors.current
+    val s = S.current
     val mgrs = Coordinates.mgrs(point, settings.mgrsDigits)
     ModalBottomSheet(
         onDismissRequest = onDismiss,
@@ -351,7 +368,7 @@ fun LongPressSheet(
         shape = RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp),
     ) {
         Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 6.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            Text("선택 위치 빠른 메뉴", style = MaterialTheme.typography.titleMedium, color = p.onSurface)
+            Text(s.quickMenuTitle, style = MaterialTheme.typography.titleMedium, color = p.onSurface)
             Surface(
                 shape = RoundedCornerShape(14.dp),
                 color = p.surfaceHigh,
@@ -388,24 +405,24 @@ fun LongPressSheet(
                 Button(onClick = onSave, modifier = Modifier.weight(1f).height(46.dp), shape = RoundedCornerShape(12.dp)) {
                     Icon(TacIcons.Pin, contentDescription = null, modifier = Modifier.size(16.dp))
                     Spacer(Modifier.width(6.dp))
-                    Text("지점 저장")
+                    Text(s.saveWaypoint)
                 }
                 OutlinedButton(onClick = onAddRoute, modifier = Modifier.weight(1f).height(46.dp), shape = RoundedCornerShape(12.dp)) {
                     Icon(TacIcons.Plus, contentDescription = null, modifier = Modifier.size(16.dp))
                     Spacer(Modifier.width(6.dp))
-                    Text("경유점 +")
+                    Text(s.addRoutePoint)
                 }
             }
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 OutlinedButton(onClick = onStartMeasure, modifier = Modifier.weight(1f).height(44.dp), shape = RoundedCornerShape(12.dp)) {
                     Icon(TacIcons.Measure, contentDescription = null, modifier = Modifier.size(16.dp))
                     Spacer(Modifier.width(6.dp))
-                    Text("거리·면적 측정")
+                    Text(s.measureTool)
                 }
                 OutlinedButton(onClick = onOpenLos, enabled = fix != null, modifier = Modifier.weight(1f).height(44.dp), shape = RoundedCornerShape(12.dp)) {
                     Icon(TacIcons.Mountain, contentDescription = null, modifier = Modifier.size(16.dp))
                     Spacer(Modifier.width(6.dp))
-                    Text("고도·가시선")
+                    Text(s.elevationLos)
                 }
             }
             Spacer(Modifier.height(18.dp))

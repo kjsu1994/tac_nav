@@ -208,13 +208,14 @@ fun MapSurface(
     }
 
     // Reload style only when map ID or hybrid vector-overlay toggle changes (never resets camera on tab return).
-    val styleKey = "${installed?.id}|${settings.showVectorOverlay}"
+    val styleKey = "${installed?.id}|${settings.showVectorOverlay}|${settings.mapLanguage.name}"
     LaunchedEffect(map, styleKey) {
         withContext(Dispatchers.Main.immediate) {
             style = null
             val styleJson = installed?.style(
                 rasterOpacity = settings.overlayOpacity,
                 showVectorOverlay = settings.showVectorOverlay,
+                language = settings.mapLanguage,
             ) ?: EMPTY_STYLE
             map?.setStyle(Style.Builder().fromJson(styleJson)) { loaded ->
                 if (!mapView.isDestroyed) {

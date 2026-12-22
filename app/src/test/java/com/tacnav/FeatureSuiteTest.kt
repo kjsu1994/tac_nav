@@ -138,4 +138,16 @@ class FeatureSuiteTest {
         assertEquals(13, installed.maxNativeZoomAt(GeoPoint(37.5665, 126.9780)))
         assertEquals(6, installed.maxNativeZoomAt(GeoPoint(51.5074, -0.1278)))
     }
+
+    @Test fun mapLanguageChangesLabelCoalesceOrder() {
+        val korea = MapManifest("한반도", listOf(124.0, 32.0, 132.0, 43.2), 0, 13, 0.0, "2026", "2026", "OSM", "ODbL", "k.pmtiles", 127, "0".repeat(64), "protomaps-v4")
+        for (lang in MapLanguage.entries) {
+            val style = JSONObject(vectorStyle("pmtiles://asset://maps/k.pmtiles", korea, language = lang))
+            val layers = style.getJSONArray("layers")
+            val places = (0 until layers.length()).map { layers.getJSONObject(it) }.first { it.getString("id") == "places" }
+            val textField = places.getJSONObject("layout").getJSONArray("text-field")
+            assertEquals("coalesce", textField.getString(0))
+            assertEquals(lang.fields.first(), textField.getJSONArray(1).getString(1))
+        }
+    }
 }
