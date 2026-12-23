@@ -1,0 +1,56 @@
+{
+  "manifest": {
+    "version": 1,
+    "kind": "raster",
+    "name": "서울 최신 Sentinel-2 (2026)",
+    "bounds": [
+      126.86,
+      37.46,
+      127.1,
+      37.6599999
+    ],
+    "minZoom": 0,
+    "maxZoom": 14,
+    "resolutionMeters": 10.0,
+    "captured": "2026-10-08",
+    "produced": "2026-12-23",
+    "source": "Copernicus Sentinel-2 L2A / Element 84 Earth Search",
+    "license": "Contains modified Copernicus Sentinel data (2026)",
+    "tiles": {
+      "path": "imagery.pmtiles",
+      "bytes": 2969648,
+      "sha256": "4ada107aef10ef177a00f5b377d9ef8608d32098fa35eb6123a3ead024bc0651"
+    }
+  },
+  "format": "webp",
+  "quality": 82,
+  "requestedBounds": [
+    126.86,
+    37.46,
+    127.1,
+    37.66
+  ],
+  "scenes": [
+    {
+      "tile": "52SCG",
+      "id": "S2B_52SCG_20261008_0_L2A",
+      "date": "2026-10-08",
+      "cloud": 0.0,
+      "url": "https://sentinel-cogs.s3.us-west-2.amazonaws.com/sentinel-s2-l2a-cogs/52/S/CG/2026/10/S2B_52SCG_20261008_0_L2A/TCI.tif"
+    }
+  ],
+  "tileCount": 227,
+  "pmtilesBytes": 2969648,
+  "headerZoom": [
+    0,
+    14
+  ],
+  "headerBounds": [
+    126.86,
+    37.46,
+    127.1,
+    37.6599999
+  ],
+  "packBytes": 2970431,
+  "packSha256": "932f8879dc178c12f9619dffe820d49c26aec5b6d0f84d5344787995b5c71239"
+}
