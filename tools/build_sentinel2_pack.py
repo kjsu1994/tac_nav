@@ -43,8 +43,39 @@ def visual_url(feature: dict) -> str | None:
     return None
 
 
-def select_best_scenes(features: list[dict], max_cloud: float = 15.0) -> list[dict]:
-    """Pick one clearest (and newest on tie) scene per MGRS tile."""
+def _num_prop(props: dict, key: str, default: float) -> float:
+    val = props.get(key)
+    try:
+        return float(val) if val is not None else default
+    except (TypeError, ValueError):
+        return default
+
+
+def _scene_rank(feat: dict, max_cloud: float, max_nodata: float = 5.0, max_snow: float = 5.0) -> tuple:
+    props = feat.get("properties", {})
+    nodata = _num_prop(props, "s2:nodata_pixel_percentage", 0.0)
+    snow = _num_prop(props, "s2:snow_ice_percentage", 0.0)
+    cloud = _num_prop(props, "eo:cloud_cover", 100.0)
+    date_int = int((props.get("datetime", "0000-00-00")[:10]).replace("-", "") or "0")
+    cloud_tier = 0 if cloud <= max_cloud else 1
+    nodata_tier = 0 if nodata <= max_nodata else (1 if nodata <= 20.0 else 2)
+    snow_tier = 0 if snow <= max_snow else 1
+    return (cloud_tier, nodata_tier, snow_tier, round(cloud, 1), round(nodata, 1), round(snow, 1), -date_int)
+
+
+def select_best_scenes(
+    features: list[dict],
+    max_cloud: float = 15.0,
+    max_nodata: float = 5.0,
+    max_snow: float = 5.0,
+    max_scenes_per_tile: int = 3,
+) -> list[dict]:
+    """Pick full-coverage, snow-free, clearest (and newest on tie) scene(s) per MGRS tile.
+
+    When the primary scene still has nodata > max_nodata (e.g. a diagonal swath edge),
+    additional complementary scenes are appended up to max_scenes_per_tile so downstream
+    nodata-aware merging leaves no black gaps.
+    """
     grouped: dict[str, list[dict]] = {}
     for feat in features:
         if not visual_url(feat):
@@ -54,22 +85,32 @@ def select_best_scenes(features: list[dict], max_cloud: float = 15.0) -> list[di
 
     selected = []
     for key in sorted(grouped):
-        candidates = grouped[key]
-        clear = [f for f in candidates if float(f.get("properties", {}).get("eo:cloud_cover", 100.0)) <= max_cloud]
-        pool = clear if clear else candidates
-        best = min(
-            pool,
-            key=lambda f: (
-                round(float(f.get("properties", {}).get("eo:cloud_cover", 100.0)), 1),
-                # Invert date string ordering via negative epoch-like int: YYYYMMDD
-                -int((f.get("properties", {}).get("datetime", "0000-00-00")[:10]).replace("-", "") or "0"),
-            ),
+        candidates = sorted(
+            grouped[key],
+            key=lambda f: _scene_rank(f, max_cloud=max_cloud, max_nodata=max_nodata, max_snow=max_snow),
         )
-        selected.append(best)
+        primary = candidates[0]
+        selected.append(primary)
+        p_nodata = _num_prop(primary.get("properties", {}), "s2:nodata_pixel_percentage", 0.0)
+        p_cloud = _num_prop(primary.get("properties", {}), "eo:cloud_cover", 100.0)
+        if p_nodata > max_nodata and max_scenes_per_tile > 1:
+            primary_date = primary.get("properties", {}).get("datetime", "")[:10]
+            added = 0
+            for extra in candidates[1:]:
+                if added >= max_scenes_per_tile - 1:
+                    break
+                e_date = extra.get("properties", {}).get("datetime", "")[:10]
+                e_cloud = _num_prop(extra.get("properties", {}), "eo:cloud_cover", 100.0)
+                if e_date == primary_date and p_cloud <= max_cloud:
+                    continue
+                if e_cloud > max(max_cloud * 2.5, 45.0):
+                    continue
+                selected.append(extra)
+                added += 1
     return selected
 
 
-def search_scenes(bbox: tuple[float, float, float, float], start_date: str, end_date: str, limit_total: int = 1200) -> list[dict]:
+def search_scenes(bbox: tuple[float, float, float, float], start_date: str, end_date: str, limit_total: int = 4000) -> list[dict]:
     features: list[dict] = []
     body = {
         "collections": ["sentinel-2-l2a"],
@@ -125,9 +166,13 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("output", type=Path, nargs="?", help="Output .tacmap path (omit with --list-only)")
     parser.add_argument("--bbox", default=",".join(map(str, DEFAULT_BBOX)), help="west,south,east,north (default: Korean Peninsula)")
-    parser.add_argument("--start", default="2026-10-01", help="Start date YYYY-MM-DD")
-    parser.add_argument("--end", default="2026-12-23", help="End date YYYY-MM-DD")
+    parser.add_argument("--start", default="2026-09-01", help="Start date YYYY-MM-DD")
+    parser.add_argument("--end", default="2026-11-30", help="End date YYYY-MM-DD")
     parser.add_argument("--max-cloud", type=float, default=15.0, help="Preferred max cloud cover percent")
+    parser.add_argument("--max-nodata", type=float, default=5.0, help="Preferred max nodata percent before adding fallback scenes")
+    parser.add_argument("--max-snow", type=float, default=5.0, help="Preferred max snow/ice percent")
+    parser.add_argument("--max-scenes-per-tile", type=int, default=3, help="Max scenes per MGRS tile for gap filling")
+    parser.add_argument("--encode-workers", type=int, default=6, help="Parallel tile encode/resize threads")
     parser.add_argument("--name", default="한반도 최신 Sentinel-2 (2026)", help="Display name inside Tac_Nav")
     parser.add_argument("--minzoom", type=int, default=0)
     parser.add_argument("--maxzoom", type=int, default=14)
@@ -142,22 +187,39 @@ def main():
     try:
         bbox = parse_bbox(args.bbox)
         features = search_scenes(bbox, args.start, args.end)
-        selected = select_best_scenes(features, max_cloud=args.max_cloud)
+        selected = select_best_scenes(
+            features,
+            max_cloud=args.max_cloud,
+            max_nodata=args.max_nodata,
+            max_snow=args.max_snow,
+            max_scenes_per_tile=max(1, args.max_scenes_per_tile),
+        )
         if not selected:
             raise ValueError("No Sentinel-2 scenes found for the requested bbox/date range")
 
-        print(f"Found {len(features)} candidate scenes -> selected {len(selected)} MGRS tiles:")
+        tile_set = {mgrs_tile_key(f) for f in selected}
+        print(f"Found {len(features)} candidate scenes -> selected {len(selected)} scenes across {len(tile_set)} MGRS tiles:")
         dates = []
         provenance_scenes = []
         for feat in selected:
             props = feat.get("properties", {})
             date_str = props.get("datetime", "")[:10]
-            cloud = float(props.get("eo:cloud_cover", 100.0))
+            cloud = _num_prop(props, "eo:cloud_cover", 100.0)
+            nodata = _num_prop(props, "s2:nodata_pixel_percentage", 0.0)
+            snow = _num_prop(props, "s2:snow_ice_percentage", 0.0)
             tile = mgrs_tile_key(feat)
             href = visual_url(feat)
             dates.append(date_str)
-            provenance_scenes.append({"tile": tile, "id": feat["id"], "date": date_str, "cloud": round(cloud, 2), "url": href})
-            print(f"  {tile:6s}  {feat['id']}  {date_str}  cloud={cloud:5.1f}%")
+            provenance_scenes.append({
+                "tile": tile,
+                "id": feat["id"],
+                "date": date_str,
+                "cloud": round(cloud, 2),
+                "nodata": round(nodata, 2),
+                "snow": round(snow, 2),
+                "url": href,
+            })
+            print(f"  {tile:6s}  {feat['id']}  {date_str}  cloud={cloud:5.1f}%  nodata={nodata:5.1f}%  snow={snow:4.1f}%")
 
         if args.list_only:
             return
@@ -188,6 +250,7 @@ def main():
             bounds, tile_count = build_mbtiles(
                 local_tiffs, mbtiles, args.name, args.minzoom, args.maxzoom, args.format, args.quality,
                 clip_bounds=bbox,
+                encode_workers=max(1, args.encode_workers),
             )
             subprocess.run([args.pmtiles, "convert", str(mbtiles), str(pmtiles)], check=True)
             subprocess.run([args.pmtiles, "verify", str(pmtiles)], check=True)
